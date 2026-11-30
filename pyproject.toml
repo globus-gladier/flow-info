@@ -8,7 +8,7 @@ name = "flow-info"
 dynamic = ["version"]
 description = "A project to grab logs from the flows service and graph them"
 dependencies = [
-    "globus-sdk",
+    "globus-sdk>=4.10,<5",
     "numpy",
     "pandas",
     "matplotlib",

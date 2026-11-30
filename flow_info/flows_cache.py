@@ -151,12 +151,8 @@ class FlowsCache:
 
     def update_flows(self, limit=0):
         flows_client = self.get_flows_client()
-        kwargs = {}
-        user_lookup = self.config["beamlines"][self.name]["client_type"] == "user"
-        if user_lookup:
-            kwargs["filter_role"] = "filter_viewer"
         flows = list(
-            flows_client.paginated.list_flows(filter_role="flow_viewer").items()
+            flows_client.paginated.list_flows(filter_roles="flow_viewer").items()
         )
         owner = self.config["beamlines"][self.name].get("flow_owner")
         if owner:
