@@ -108,6 +108,24 @@ class Uploader:
         """Log in the upload app, a no-op if it's the main app and already logged in."""
         self.app.login()
 
+    def _redrive(self, func, *args, **kwargs):
+        """Call a Transfer method, and on a GARE log in again with its requirements and retry once.
+
+        The SDK's auto_redrive_gares only handles 403 responses, but Transfer reports
+        errors from the collection (e.g. ExternalError.DirListingFailed.LoginFailed
+        when a session needs a specific domain) with another status.
+        """
+        try:
+            return func(*args, **kwargs)
+        except globus_sdk.TransferAPIError as e:
+            gare = globus_sdk.gare.to_gare(e)
+            # ConsentRequired is left to consent_hint, which explains the config fix.
+            if gare is None or e.info.consent_required:
+                raise
+            log.info(f"Re-authentication required: {gare.authorization_parameters.session_message or e.code}")
+            self.app.login(auth_params=gare.authorization_parameters)
+            return func(*args, **kwargs)
+
     def find_local_endpoint(self) -> str:
         endpoint_id = globus_sdk.LocalGlobusConnectPersonal().endpoint_id
         if not endpoint_id:
@@ -134,7 +152,7 @@ class Uploader:
             with consent_hint(self.collection_id):
                 return {
                     item["name"]: item
-                    for item in self.transfer_client.operation_ls(self.collection_id, path)
+                    for item in self._redrive(self.transfer_client.operation_ls, self.collection_id, path)
                 }
         except globus_sdk.TransferAPIError as e:
             if e.http_status == 404:
@@ -198,7 +216,7 @@ class Uploader:
             tdata.add_filter_rule(pattern, method="exclude", type="file")
         tdata.add_item(to_gcp_path(local_dir) + "/", self.base_path, recursive=True)
         with consent_hint(self.collection_id):
-            task = self.transfer_client.submit_transfer(tdata)
+            task = self._redrive(self.transfer_client.submit_transfer, tdata)
         log.info(f"Submitted transfer task {task['task_id']}")
         return task["task_id"]
 

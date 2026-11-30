@@ -45,7 +45,8 @@ class FlowsCache:
         app_name = app_name or f"FlowInfo-{self.name}"
 
         if client_type == "user":
-            return globus_sdk.UserApp(app_name=app_name, client_id=client_id)
+            cfg = globus_sdk.GlobusAppConfig(auto_redrive_gares=True)
+            return globus_sdk.UserApp(app_name=app_name, client_id=client_id, config=cfg)
 
         key = f"{self.name.upper()}_CLIENT_SECRET"
         secret = os.getenv(key)
